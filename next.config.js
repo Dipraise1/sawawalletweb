@@ -19,6 +19,18 @@ const nextConfig = {
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
   },
 
+  // Privy's web SDK (/export) imports a few optional integrations we don't
+  // use — Farcaster mini-apps, Abstract's global wallet, ERC-4337 smart
+  // wallets. Stub them so webpack doesn't fail on the missing packages.
+  webpack: (config) => {
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      '@farcaster/mini-app-solana': false,
+      '@abstract-foundation/agw-client': false,
+    }
+    return config
+  },
+
   // Production-grade HTTP security headers
   async headers() {
     return [
@@ -63,6 +75,35 @@ const nextConfig = {
           {
             key: 'Strict-Transport-Security',
             value: 'max-age=63072000; includeSubDomains; preload',
+          },
+        ],
+      },
+      // /export runs Privy's web SDK (sign-in + the key-export iframe on
+      // auth.privy.io). Same strict policy, plus exactly the origins Privy
+      // documents. Listed after the catch-all so this CSP wins for /export.
+      // No analytics origins here on purpose.
+      {
+        source: '/export',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: [
+              "default-src 'self'",
+              "base-uri 'self'",
+              "object-src 'none'",
+              "frame-ancestors 'none'",
+              "form-action 'self'",
+              "img-src 'self' data: blob: https:",
+              "font-src 'self' data:",
+              "style-src 'self' 'unsafe-inline'",
+              ["script-src 'self' 'unsafe-inline'", isDev ? "'unsafe-eval'" : '', 'https://challenges.cloudflare.com'].filter(Boolean).join(' '),
+              "child-src https://auth.privy.io https://verify.walletconnect.com https://verify.walletconnect.org",
+              "frame-src https://auth.privy.io https://verify.walletconnect.com https://verify.walletconnect.org https://challenges.cloudflare.com",
+              "connect-src 'self' https://auth.privy.io wss://relay.walletconnect.com wss://relay.walletconnect.org wss://www.walletlink.org https://*.rpc.privy.systems https://explorer-api.walletconnect.com",
+              "worker-src 'self'",
+              "manifest-src 'self'",
+              "upgrade-insecure-requests",
+            ].join('; '),
           },
         ],
       },
